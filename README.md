@@ -62,6 +62,19 @@ if (Array.isArray(gps?.GPSLatitude) && typeof gps.GPSLatitudeRef === 'string') {
 }
 ```
 
+## デモ
+
+ブラウザで画像を選び、読み取った EXIF を確認できるデモページがあります。
+
+```bash
+pnpm install
+pnpm run demo
+```
+
+表示された URL を開き、JPEG 画像を選ぶかドロップしてください。「サンプル画像で試す」ボタンを押すと、EXIF と GPS 情報を埋め込んだサンプル画像(`demo/public/sample.jpg`)で試せます。画像はブラウザの中だけで処理され、どこにも送信されません。
+
+`pnpm run demo:build` を実行すると、静的ファイルとして `demo/dist/` に出力します。
+
 ## API
 
 ### `getExifFromFile(file: Blob): Promise<ExifData | null>`
@@ -118,6 +131,7 @@ pnpm install
 pnpm test           # テスト
 pnpm run typecheck  # 型チェック
 pnpm run build      # dist/ にビルド
+pnpm run demo       # デモを起動
 ```
 
 テストは `.ts` のまま、Node.js の型除去機能で実行します。

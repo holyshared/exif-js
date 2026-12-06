@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@holyshared/exif-js デモ</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f7f9;
+        --surface: #ffffff;
+        --text: #1d2129;
+        --muted: #5c6370;
+        --border: #dfe2e7;
+        --accent: #2f6fde;
+        --on-accent: #ffffff;
+        --accent-soft: #e8f0fd;
+        --danger: #c0392b;
+        font-family: system-ui, -apple-system, 'Hiragino Sans', 'Noto Sans JP', sans-serif;
+        line-height: 1.6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #15171b;
+          --surface: #1e2127;
+          --text: #e6e8eb;
+          --muted: #9aa1ad;
+          --border: #343842;
+          --accent: #6b9cf0;
+          --on-accent: #0d1626;
+          --accent-soft: #1f2a3d;
+          --danger: #ef7a6c;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text); }
+      main { max-width: 980px; margin: 0 auto; padding: 40px 20px 64px; }
+      h1 { font-size: 1.6rem; margin: 0 0 4px; }
+      h1 code { font-size: 0.85em; }
+      .lead { margin: 0 0 24px; color: var(--muted); }
+      .lead a { color: var(--accent); }
+
+      .drop {
+        display: flex; flex-direction: column; align-items: center; gap: 12px;
+        padding: 32px 20px; border: 2px dashed var(--border); border-radius: 12px;
+        background: var(--surface); text-align: center; transition: border-color .15s, background .15s;
+      }
+      .drop.dragging { border-color: var(--accent); background: var(--accent-soft); }
+      .drop p { margin: 0; color: var(--muted); }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+      button, .file-label {
+        font: inherit; font-size: .95rem; padding: 8px 16px; border-radius: 8px; cursor: pointer;
+        border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent);
+      }
+      button.secondary { background: transparent; color: var(--accent); }
+      button:focus-visible, .file-label:focus-within { outline: 3px solid var(--accent-soft); outline-offset: 2px; }
+      .file-label input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      .note { font-size: .85rem; color: var(--muted); }
+
+      .status { margin: 20px 0 0; min-height: 1.6em; }
+      .status.error { color: var(--danger); }
+
+      .result { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 24px; margin-top: 20px; }
+      .result[hidden] { display: none; }
+      @media (max-width: 720px) { .result { grid-template-columns: 1fr; } }
+      .preview { margin: 0; }
+      .preview img { width: 100%; border-radius: 10px; border: 1px solid var(--border); display: block; }
+      .preview figcaption { font-size: .85rem; color: var(--muted); margin-top: 6px; word-break: break-all; }
+
+      section.group { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; overflow: hidden; }
+      section.group h2 { font-size: .95rem; margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+      table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+      th, td { text-align: left; padding: 7px 14px; border-top: 1px solid var(--border); vertical-align: top; }
+      tr:first-child th, tr:first-child td { border-top: none; }
+      th { width: 42%; font-weight: 500; color: var(--muted); }
+      th code { font-size: .8rem; display: block; color: var(--muted); opacity: .8; font-weight: 400; }
+      td { word-break: break-word; }
+      .map-link { display: inline-block; margin: 0 14px 12px; color: var(--accent); }
+
+      details { margin-top: 8px; }
+      summary { cursor: pointer; color: var(--muted); }
+      pre { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; overflow: auto; font-size: .8rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1><code>@holyshared/exif-js</code> デモ</h1>
+      <p class="lead">
+        JPEG 画像を選ぶと、ライブラリで読み取った EXIF 情報を表示します。
+        <a href="https://github.com/holyshared/exif-js">GitHub</a>
+      </p>
+
+      <div class="drop" id="drop">
+        <p>ここに JPEG 画像をドロップ</p>
+        <div class="actions">
+          <label class="file-label">
+            画像を選ぶ
+            <input type="file" id="file-input" accept="image/jpeg" />
+          </label>
+          <button type="button" class="secondary" id="sample-button">サンプル画像で試す</button>
+        </div>
+        <p class="note">画像はこのブラウザの中だけで処理され、どこにも送信されません。</p>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite"></p>
+
+      <div class="result" id="result" hidden>
+        <figure class="preview">
+          <img id="preview-image" alt="選んだ画像のプレビュー" />
+          <figcaption id="preview-caption"></figcaption>
+        </figure>
+        <div>
+          <div id="groups"></div>
+          <details>
+            <summary>getExifFromFile() の戻り値(JSON)</summary>
+            <pre id="raw-json"></pre>
+          </details>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -22,11 +22,14 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc",
     "test": "node --test 'test/**/*.test.ts'",
+    "demo": "vite",
+    "demo:build": "vite build",
     "prepublishOnly": "pnpm run typecheck && pnpm test && pnpm run build"
   },
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
   }
 }
