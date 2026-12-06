@@ -3,13 +3,27 @@
   "version": "0.1.0",
   "description": "Parse EXIF metadata from an image File (browser File/Blob) with zero dependencies.",
   "type": "module",
-  "main": "src/index.js",
-  "exports": "./src/index.js",
-  "files": [
-    "src"
-  ],
-  "scripts": {
-    "test": "node --test"
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
-  "license": "MIT"
+  "files": [
+    "dist"
+  ],
+  "packageManager": "pnpm@12.5.1",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
+    "test": "node --test 'test/**/*.test.ts'",
+    "prepublishOnly": "pnpm run typecheck && pnpm test && pnpm run build"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  }
 }

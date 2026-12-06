@@ -1,29 +1,37 @@
-import { EXIF_TAG_NAMES, GPS_TAG_NAMES, TYPE_SIZES } from './tags.js';
+import { EXIF_TAG_NAMES, GPS_TAG_NAMES, TYPE_SIZES } from './tags.ts';
 
 const JPEG_SOI = 0xffd8;
 const APP1_MARKER = 0xffe1;
 const EXIF_IDENTIFIER = 0x45786966; // "Exif"
 
+export type ExifValue = string | number | number[];
+
+type TagNameOf<T> = T[keyof T];
+
+export type ExifTagName = Exclude<TagNameOf<typeof EXIF_TAG_NAMES>, 'ExifIFDPointer' | 'GPSInfoIFDPointer'>;
+export type GpsTagName = TagNameOf<typeof GPS_TAG_NAMES>;
+
+export type GpsData = Partial<Record<GpsTagName, ExifValue>>;
+export type ExifData = Partial<Record<ExifTagName, ExifValue>> & { gps?: GpsData };
+
+type RawTags = Record<string, ExifValue>;
+
 /**
- * Reads a File (or Blob) and returns its EXIF metadata, or null if the
+ * Reads a File (or any Blob) and returns its EXIF metadata, or null if the
  * image has no EXIF segment.
- * @param {File|Blob} file
- * @returns {Promise<Record<string, unknown> | null>}
  */
-export async function getExifFromFile(file) {
+export async function getExifFromFile(file: Blob): Promise<ExifData | null> {
   const buffer = await file.arrayBuffer();
   return parseExif(buffer);
 }
 
 /**
  * Parses EXIF metadata out of a JPEG ArrayBuffer.
- * @param {ArrayBuffer} buffer
- * @returns {Record<string, unknown> | null}
  */
-export function parseExif(buffer) {
+export function parseExif(buffer: ArrayBuffer): ExifData | null {
   const view = new DataView(buffer);
 
-  if (view.getUint16(0) !== JPEG_SOI) {
+  if (view.byteLength < 2 || view.getUint16(0) !== JPEG_SOI) {
     throw new Error('Not a valid JPEG file');
   }
 
@@ -55,7 +63,7 @@ export function parseExif(buffer) {
   return null;
 }
 
-function parseTiff(view, tiffOffset) {
+function parseTiff(view: DataView, tiffOffset: number): ExifData {
   const byteOrderMark = view.getUint16(tiffOffset);
   const littleEndian = byteOrderMark === 0x4949; // "II"
   if (!littleEndian && byteOrderMark !== 0x4d4d) {
@@ -64,29 +72,34 @@ function parseTiff(view, tiffOffset) {
   }
 
   const ifd0Offset = view.getUint32(tiffOffset + 4, littleEndian);
-  const { tags } = readIFD(view, tiffOffset, tiffOffset + ifd0Offset, littleEndian, EXIF_TAG_NAMES);
+  const tags = readIFD(view, tiffOffset, tiffOffset + ifd0Offset, littleEndian, EXIF_TAG_NAMES);
 
-  const result = { ...tags };
+  const result: RawTags & { gps?: RawTags } = { ...tags };
 
   if (typeof tags.ExifIFDPointer === 'number') {
-    const exifIFD = readIFD(view, tiffOffset, tiffOffset + tags.ExifIFDPointer, littleEndian, EXIF_TAG_NAMES);
-    Object.assign(result, exifIFD.tags);
+    Object.assign(result, readIFD(view, tiffOffset, tiffOffset + tags.ExifIFDPointer, littleEndian, EXIF_TAG_NAMES));
   }
 
   if (typeof tags.GPSInfoIFDPointer === 'number') {
-    const gpsIFD = readIFD(view, tiffOffset, tiffOffset + tags.GPSInfoIFDPointer, littleEndian, GPS_TAG_NAMES);
-    result.gps = gpsIFD.tags;
+    result.gps = readIFD(view, tiffOffset, tiffOffset + tags.GPSInfoIFDPointer, littleEndian, GPS_TAG_NAMES);
   }
 
   delete result.ExifIFDPointer;
   delete result.GPSInfoIFDPointer;
 
-  return result;
+  // Keys can only come from the tag tables, so this narrows the key set, not the values.
+  return result as ExifData;
 }
 
-function readIFD(view, tiffOffset, ifdOffset, littleEndian, tagNames) {
+function readIFD(
+  view: DataView,
+  tiffOffset: number,
+  ifdOffset: number,
+  littleEndian: boolean,
+  tagNames: Readonly<Record<number, string>>,
+): RawTags {
   const entryCount = view.getUint16(ifdOffset, littleEndian);
-  const tags = {};
+  const tags: RawTags = {};
 
   for (let i = 0; i < entryCount; i++) {
     const entryOffset = ifdOffset + 2 + i * 12;
@@ -96,22 +109,29 @@ function readIFD(view, tiffOffset, ifdOffset, littleEndian, tagNames) {
     const typeSize = TYPE_SIZES[type];
     if (!typeSize) continue; // unknown type, skip entry
 
+    const name = tagNames[tagId];
+    if (!name) continue;
+
     const valueByteLength = typeSize * count;
     const valueOffset =
       valueByteLength <= 4
         ? entryOffset + 8
         : tiffOffset + view.getUint32(entryOffset + 8, littleEndian);
 
-    const name = tagNames[tagId];
-    if (!name) continue;
-
-    tags[name] = readValue(view, valueOffset, type, count, littleEndian);
+    const value = readValue(view, valueOffset, type, count, littleEndian);
+    if (value !== undefined) tags[name] = value;
   }
 
-  return { tags };
+  return tags;
 }
 
-function readValue(view, offset, type, count, littleEndian) {
+function readValue(
+  view: DataView,
+  offset: number,
+  type: number,
+  count: number,
+  littleEndian: boolean,
+): ExifValue | undefined {
   switch (type) {
     case 1: // BYTE
     case 7: // UNDEFINED
@@ -141,22 +161,22 @@ function readValue(view, offset, type, count, littleEndian) {
   }
 }
 
-function readRational(view, offset, littleEndian, signed) {
+function readRational(view: DataView, offset: number, littleEndian: boolean, signed: boolean): number {
   const numerator = signed ? view.getInt32(offset, littleEndian) : view.getUint32(offset, littleEndian);
   const denominator = signed ? view.getInt32(offset + 4, littleEndian) : view.getUint32(offset + 4, littleEndian);
   return denominator === 0 ? 0 : numerator / denominator;
 }
 
-function readAscii(view, offset, count) {
+function readAscii(view: DataView, offset: number, count: number): string {
   const bytes = new Uint8Array(view.buffer, view.byteOffset + offset, count);
   let end = bytes.indexOf(0);
   if (end === -1) end = bytes.length;
   return new TextDecoder('ascii').decode(bytes.subarray(0, end));
 }
 
-function readComponents(count, getter) {
+function readComponents(count: number, getter: (index: number) => number): number | number[] {
   if (count === 1) return getter(0);
-  const values = [];
+  const values: number[] = [];
   for (let i = 0; i < count; i++) values.push(getter(i));
   return values;
 }
@@ -164,11 +184,9 @@ function readComponents(count, getter) {
 /**
  * Converts a GPSLatitude/GPSLongitude [deg, min, sec] triple plus its
  * Ref ('N'/'S'/'E'/'W') into signed decimal degrees.
- * @param {number[]} dms
- * @param {string} ref
- * @returns {number}
  */
-export function gpsToDecimal([degrees, minutes, seconds], ref) {
+export function gpsToDecimal(dms: readonly number[], ref: string): number {
+  const [degrees = 0, minutes = 0, seconds = 0] = dms;
   const decimal = degrees + minutes / 60 + seconds / 3600;
   return ref === 'S' || ref === 'W' ? -decimal : decimal;
 }

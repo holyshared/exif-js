@@ -35,7 +35,7 @@ export const EXIF_TAG_NAMES = {
   0xa432: 'LensSpecification',
   0xa433: 'LensMake',
   0xa434: 'LensModel',
-};
+} as const satisfies Record<number, string>;
 
 // GPS sub-IFD tag id -> name
 export const GPS_TAG_NAMES = {
@@ -48,10 +48,10 @@ export const GPS_TAG_NAMES = {
   0x0006: 'GPSAltitude',
   0x0007: 'GPSTimeStamp',
   0x001d: 'GPSDateStamp',
-};
+} as const satisfies Record<number, string>;
 
 // IFD entry type id -> byte size of one component
-export const TYPE_SIZES = {
+export const TYPE_SIZES: Readonly<Record<number, number>> = {
   1: 1, // BYTE
   2: 1, // ASCII
   3: 2, // SHORT

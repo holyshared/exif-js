@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { getExifFromFile, parseExif, gpsToDecimal } from '../src/index.js';
+import { getExifFromFile, parseExif, gpsToDecimal } from '../src/index.ts';
 
 // Builds a minimal JPEG containing a hand-assembled EXIF/TIFF APP1 segment,
 // so the parser can be exercised without a real photo fixture.
-function buildJpegWithExif() {
+function buildJpegWithExif(): Uint8Array<ArrayBuffer> {
   const TIFF_LENGTH = 106;
   const tiff = new Uint8Array(TIFF_LENGTH);
   const tv = new DataView(tiff.buffer);
@@ -78,11 +78,12 @@ test('parseExif reads IFD0 and Exif sub-IFD tags from a buffer', () => {
   const jpeg = buildJpegWithExif();
   const exif = parseExif(jpeg.buffer);
 
+  assert.ok(exif);
   assert.equal(exif.Make, 'Test');
   assert.equal(exif.Model, 'Cam1');
   assert.equal(exif.ExposureTime, 1 / 200);
   assert.equal(exif.FNumber, 2.8);
-  assert.equal(exif.ExifIFDPointer, undefined);
+  assert.equal('ExifIFDPointer' in exif, false);
 });
 
 test('getExifFromFile parses a File built from the same bytes', async () => {
@@ -91,6 +92,7 @@ test('getExifFromFile parses a File built from the same bytes', async () => {
 
   const exif = await getExifFromFile(file);
 
+  assert.ok(exif);
   assert.equal(exif.Make, 'Test');
   assert.equal(exif.Model, 'Cam1');
 });
