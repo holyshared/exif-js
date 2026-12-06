@@ -1,5 +1,5 @@
 {
-  "name": "exif-js",
+  "name": "@holyshared/exif-js",
   "version": "0.1.0",
   "description": "Parse EXIF metadata from an image File (browser File/Blob) with zero dependencies.",
   "type": "module",
@@ -14,6 +14,9 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "packageManager": "pnpm@12.5.1",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

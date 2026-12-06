@@ -1,4 +1,4 @@
-# exif-js
+# @holyshared/exif-js
 
 [![CI](https://github.com/holyshared/exif-js/actions/workflows/ci.yml/badge.svg)](https://github.com/holyshared/exif-js/actions/workflows/ci.yml)
 
@@ -27,7 +27,7 @@ pnpm run build
 ### ファイル選択から EXIF を読む
 
 ```ts
-import { getExifFromFile } from 'exif-js';
+import { getExifFromFile } from '@holyshared/exif-js';
 
 const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
 
@@ -51,7 +51,7 @@ input.addEventListener('change', async () => {
 GPS の緯度・経度は `[度, 分, 秒]` の配列で入っています。`gpsToDecimal` を使うと、地図などで扱いやすい 10 進数の度に変換できます。
 
 ```ts
-import { getExifFromFile, gpsToDecimal } from 'exif-js';
+import { getExifFromFile, gpsToDecimal } from '@holyshared/exif-js';
 
 const exif = await getExifFromFile(file);
 const gps = exif?.gps;
