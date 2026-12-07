@@ -4,6 +4,33 @@ const JPEG_SOI = 0xffd8;
 const APP1_MARKER = 0xffe1;
 const EXIF_IDENTIFIER = 0x45786966; // "Exif"
 
+// JPEG segment layout: marker (2) + length (2) + payload.
+// The length field counts itself and the payload, but not the marker.
+const MARKER_SIZE = 2;
+const SEGMENT_LENGTH_SIZE = 2;
+const SEGMENT_HEADER_SIZE = MARKER_SIZE + SEGMENT_LENGTH_SIZE;
+
+// Exif header layout: "Exif" (4) + two NUL bytes (2), followed by the TIFF header.
+const EXIF_IDENTIFIER_SIZE = 4;
+const EXIF_PADDING_SIZE = 2;
+const EXIF_HEADER_SIZE = EXIF_IDENTIFIER_SIZE + EXIF_PADDING_SIZE;
+
+// TIFF header layout: byte order (2) + magic number (2) + IFD0 offset (4).
+const TIFF_IFD0_POINTER_OFFSET = 4;
+
+// IFD layout: entry count (2) + entries (12 each).
+const IFD_ENTRY_COUNT_SIZE = 2;
+const IFD_ENTRY_SIZE = 12;
+
+// IFD entry layout: tag (2) + type (2) + count (4) + value or pointer to it (4).
+const ENTRY_TYPE_OFFSET = 2;
+const ENTRY_COUNT_OFFSET = 4;
+const ENTRY_VALUE_OFFSET = 8;
+const ENTRY_INLINE_VALUE_SIZE = 4;
+
+// Rational layout: numerator (4) + denominator (4).
+const RATIONAL_DENOMINATOR_OFFSET = 4;
+
 export type ExifValue = string | number | number[];
 
 type TagNameOf<T> = T[keyof T];
@@ -31,12 +58,12 @@ export async function getExifFromFile(file: Blob): Promise<ExifData | null> {
 export function parseExif(buffer: ArrayBuffer): ExifData | null {
   const view = new DataView(buffer);
 
-  if (view.byteLength < 2 || view.getUint16(0) !== JPEG_SOI) {
+  if (view.byteLength < MARKER_SIZE || view.getUint16(0) !== JPEG_SOI) {
     throw new Error('Not a valid JPEG file');
   }
 
-  let offset = 2;
-  while (offset + 4 <= view.byteLength) {
+  let offset = MARKER_SIZE;
+  while (offset + SEGMENT_HEADER_SIZE <= view.byteLength) {
     const marker = view.getUint16(offset);
     // SOS (start of scan) or EOI: no more metadata segments follow.
     if (marker === 0xffda || marker === 0xffd9) break;
@@ -44,20 +71,20 @@ export function parseExif(buffer: ArrayBuffer): ExifData | null {
     // no length field) would otherwise desync the walk.
     if (marker < 0xff01 || marker > 0xfffe) break;
 
-    const length = view.getUint16(offset + 2);
+    const length = view.getUint16(offset + MARKER_SIZE);
 
-    if (marker === APP1_MARKER && offset + 4 + 6 <= view.byteLength) {
-      const exifHeaderOffset = offset + 4;
+    if (marker === APP1_MARKER && offset + SEGMENT_HEADER_SIZE + EXIF_HEADER_SIZE <= view.byteLength) {
+      const exifHeaderOffset = offset + SEGMENT_HEADER_SIZE;
       const hasExifIdentifier =
         view.getUint32(exifHeaderOffset) === EXIF_IDENTIFIER &&
-        view.getUint16(exifHeaderOffset + 4) === 0x0000;
+        view.getUint16(exifHeaderOffset + EXIF_IDENTIFIER_SIZE) === 0x0000;
 
       if (hasExifIdentifier) {
-        return parseTiff(view, exifHeaderOffset + 6);
+        return parseTiff(view, exifHeaderOffset + EXIF_HEADER_SIZE);
       }
     }
 
-    offset += 2 + length;
+    offset += MARKER_SIZE + length;
   }
 
   return null;
@@ -71,7 +98,7 @@ function parseTiff(view: DataView, tiffOffset: number): ExifData {
     throw new Error('Invalid TIFF byte order marker');
   }
 
-  const ifd0Offset = view.getUint32(tiffOffset + 4, littleEndian);
+  const ifd0Offset = view.getUint32(tiffOffset + TIFF_IFD0_POINTER_OFFSET, littleEndian);
   const tags = readIFD(view, tiffOffset, tiffOffset + ifd0Offset, littleEndian, EXIF_TAG_NAMES);
 
   const result: RawTags & { gps?: RawTags } = { ...tags };
@@ -102,10 +129,10 @@ function readIFD(
   const tags: RawTags = {};
 
   for (let i = 0; i < entryCount; i++) {
-    const entryOffset = ifdOffset + 2 + i * 12;
+    const entryOffset = ifdOffset + IFD_ENTRY_COUNT_SIZE + i * IFD_ENTRY_SIZE;
     const tagId = view.getUint16(entryOffset, littleEndian);
-    const type = view.getUint16(entryOffset + 2, littleEndian);
-    const count = view.getUint32(entryOffset + 4, littleEndian);
+    const type = view.getUint16(entryOffset + ENTRY_TYPE_OFFSET, littleEndian);
+    const count = view.getUint32(entryOffset + ENTRY_COUNT_OFFSET, littleEndian);
     const typeSize = TYPE_SIZES[type];
     if (!typeSize) continue; // unknown type, skip entry
 
@@ -114,9 +141,9 @@ function readIFD(
 
     const valueByteLength = typeSize * count;
     const valueOffset =
-      valueByteLength <= 4
-        ? entryOffset + 8
-        : tiffOffset + view.getUint32(entryOffset + 8, littleEndian);
+      valueByteLength <= ENTRY_INLINE_VALUE_SIZE
+        ? entryOffset + ENTRY_VALUE_OFFSET
+        : tiffOffset + view.getUint32(entryOffset + ENTRY_VALUE_OFFSET, littleEndian);
 
     const value = readValue(view, valueOffset, type, count, littleEndian);
     if (value !== undefined) tags[name] = value;
@@ -132,6 +159,9 @@ function readValue(
   count: number,
   littleEndian: boolean,
 ): ExifValue | undefined {
+  const typeSize = TYPE_SIZES[type];
+  if (!typeSize) return undefined;
+
   switch (type) {
     case 1: // BYTE
     case 7: // UNDEFINED
@@ -139,23 +169,23 @@ function readValue(
     case 2: // ASCII
       return readAscii(view, offset, count);
     case 3: // SHORT
-      return readComponents(count, (i) => view.getUint16(offset + i * 2, littleEndian));
+      return readComponents(count, (i) => view.getUint16(offset + i * typeSize, littleEndian));
     case 4: // LONG
-      return readComponents(count, (i) => view.getUint32(offset + i * 4, littleEndian));
+      return readComponents(count, (i) => view.getUint32(offset + i * typeSize, littleEndian));
     case 5: // RATIONAL
-      return readComponents(count, (i) => readRational(view, offset + i * 8, littleEndian, false));
+      return readComponents(count, (i) => readRational(view, offset + i * typeSize, littleEndian, false));
     case 6: // SBYTE
       return readComponents(count, (i) => view.getInt8(offset + i));
     case 8: // SSHORT
-      return readComponents(count, (i) => view.getInt16(offset + i * 2, littleEndian));
+      return readComponents(count, (i) => view.getInt16(offset + i * typeSize, littleEndian));
     case 9: // SLONG
-      return readComponents(count, (i) => view.getInt32(offset + i * 4, littleEndian));
+      return readComponents(count, (i) => view.getInt32(offset + i * typeSize, littleEndian));
     case 10: // SRATIONAL
-      return readComponents(count, (i) => readRational(view, offset + i * 8, littleEndian, true));
+      return readComponents(count, (i) => readRational(view, offset + i * typeSize, littleEndian, true));
     case 11: // FLOAT
-      return readComponents(count, (i) => view.getFloat32(offset + i * 4, littleEndian));
+      return readComponents(count, (i) => view.getFloat32(offset + i * typeSize, littleEndian));
     case 12: // DOUBLE
-      return readComponents(count, (i) => view.getFloat64(offset + i * 8, littleEndian));
+      return readComponents(count, (i) => view.getFloat64(offset + i * typeSize, littleEndian));
     default:
       return undefined;
   }
@@ -163,7 +193,10 @@ function readValue(
 
 function readRational(view: DataView, offset: number, littleEndian: boolean, signed: boolean): number {
   const numerator = signed ? view.getInt32(offset, littleEndian) : view.getUint32(offset, littleEndian);
-  const denominator = signed ? view.getInt32(offset + 4, littleEndian) : view.getUint32(offset + 4, littleEndian);
+  const denominatorOffset = offset + RATIONAL_DENOMINATOR_OFFSET;
+  const denominator = signed
+    ? view.getInt32(denominatorOffset, littleEndian)
+    : view.getUint32(denominatorOffset, littleEndian);
   return denominator === 0 ? 0 : numerator / denominator;
 }
 
