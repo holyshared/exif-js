@@ -27,7 +27,7 @@ The build output goes to `dist/`.
 ### Read EXIF from a selected file
 
 ```ts
-import { getExifFromFile } from '@holyshared/exif-js';
+import { readExif } from '@holyshared/exif-js';
 
 const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
 
@@ -35,7 +35,7 @@ input.addEventListener('change', async () => {
   const file = input.files?.[0];
   if (!file) return;
 
-  const exif = await getExifFromFile(file);
+  const exif = await readExif(file);
   if (!exif) {
     console.log('No EXIF data');
     return;
@@ -51,9 +51,9 @@ input.addEventListener('change', async () => {
 GPS latitude and longitude are stored as `[degrees, minutes, seconds]` arrays. Use `gpsToDecimal` to convert them to decimal degrees, which are easier to use with maps.
 
 ```ts
-import { getExifFromFile, gpsToDecimal } from '@holyshared/exif-js';
+import { readExif, gpsToDecimal } from '@holyshared/exif-js';
 
-const exif = await getExifFromFile(file);
+const exif = await readExif(file);
 const gps = exif?.gps;
 
 if (Array.isArray(gps?.GPSLatitude) && typeof gps.GPSLatitudeRef === 'string') {
@@ -77,16 +77,16 @@ Run `pnpm run demo:build` to output the demo as static files to `demo/dist/`.
 
 ## API
 
-### `getExifFromFile(file: Blob): Promise<ExifData | null>`
+### `readExif(blob: Blob): Promise<ExifData | null>`
 
-Reads a `File` (or `Blob`) and returns its EXIF data.
+Reads a `Blob` (such as a `File`) and returns its EXIF data.
 
 - Returns `null` for a JPEG without EXIF data
 - Rejects with `Error('Not a valid JPEG file')` when given non-JPEG data
 
 ### `parseExif(buffer: ArrayBuffer): ExifData | null`
 
-Parses a JPEG `ArrayBuffer` directly. Returns the same result as `getExifFromFile`, synchronously.
+Parses a JPEG `ArrayBuffer` directly. Returns the same result as `readExif`, synchronously.
 
 ### `gpsToDecimal(dms: readonly number[], ref: string): number`
 

@@ -1,5 +1,5 @@
 import {
-  getExifFromFile,
+  readExif,
   gpsToDecimal,
   type ExifData,
   type ExifTagName,
@@ -262,7 +262,7 @@ async function showExif(file: Blob, name: string): Promise<void> {
 
   let exif: ExifData | null;
   try {
-    exif = await getExifFromFile(file);
+    exif = await readExif(file);
   } catch (error) {
     result.hidden = true;
     const message = error instanceof Error ? error.message : String(error);
