@@ -44,11 +44,11 @@ export type ExifData = Partial<Record<ExifTagName, ExifValue>> & { gps?: GpsData
 type RawTags = Record<string, ExifValue>;
 
 /**
- * Reads a File (or any Blob) and returns its EXIF metadata, or null if the
+ * Reads a Blob (such as a File) and returns its EXIF metadata, or null if the
  * image has no EXIF segment.
  */
-export async function getExifFromFile(file: Blob): Promise<ExifData | null> {
-  const buffer = await file.arrayBuffer();
+export async function readExif(blob: Blob): Promise<ExifData | null> {
+  const buffer = await blob.arrayBuffer();
   return parseExif(buffer);
 }
 
