@@ -2,16 +2,16 @@
 
 [![CI](https://github.com/holyshared/exif-js/actions/workflows/ci.yml/badge.svg)](https://github.com/holyshared/exif-js/actions/workflows/ci.yml)
 
-ブラウザの [`File`](https://developer.mozilla.org/ja/docs/Web/API/File) から、JPEG 画像の EXIF 情報を読み取る TypeScript ライブラリです。外部ライブラリには依存しません。
+A TypeScript library that reads EXIF data from JPEG images in a browser [`File`](https://developer.mozilla.org/en-US/docs/Web/API/File). It has no external dependencies.
 
-- `File` / `Blob` を渡すだけで、EXIF を解析した結果が返ります
-- IFD0(メーカー・機種など)、Exif(露出・レンズなど)、GPS の主要タグに対応しています
-- 型定義付きです。結果のタグ名がエディタで補完されます
-- ブラウザと Node.js(`File` / `Blob` がある環境)の両方で動きます
+- Pass a `File` or `Blob` and get the parsed EXIF data back
+- Supports the main IFD0 (make, model, etc.), Exif (exposure, lens, etc.), and GPS tags
+- Ships with type definitions, so tag names in the result are autocompleted in your editor
+- Works in both browsers and Node.js (any environment with `File` / `Blob`)
 
-## インストール
+## Installation
 
-npm には未公開です。リポジトリを取得してビルドしてください。
+The package is not published to npm yet. Clone the repository and build it.
 
 ```bash
 git clone https://github.com/holyshared/exif-js.git
@@ -20,11 +20,11 @@ pnpm install
 pnpm run build
 ```
 
-ビルド結果は `dist/` に出力されます。
+The build output goes to `dist/`.
 
-## 使い方
+## Usage
 
-### ファイル選択から EXIF を読む
+### Read EXIF from a selected file
 
 ```ts
 import { getExifFromFile } from '@holyshared/exif-js';
@@ -37,18 +37,18 @@ input.addEventListener('change', async () => {
 
   const exif = await getExifFromFile(file);
   if (!exif) {
-    console.log('EXIF がありません');
+    console.log('No EXIF data');
     return;
   }
 
-  console.log(exif.Make, exif.Model); // 例: "Apple" "iPhone 15"
-  console.log(exif.DateTimeOriginal); // 例: "2026:05:01 10:23:45"
+  console.log(exif.Make, exif.Model); // e.g. "Apple" "iPhone 15"
+  console.log(exif.DateTimeOriginal); // e.g. "2026:05:01 10:23:45"
 });
 ```
 
-### GPS 座標を 10 進数の度に変換する
+### Convert GPS coordinates to decimal degrees
 
-GPS の緯度・経度は `[度, 分, 秒]` の配列で入っています。`gpsToDecimal` を使うと、地図などで扱いやすい 10 進数の度に変換できます。
+GPS latitude and longitude are stored as `[degrees, minutes, seconds]` arrays. Use `gpsToDecimal` to convert them to decimal degrees, which are easier to use with maps.
 
 ```ts
 import { getExifFromFile, gpsToDecimal } from '@holyshared/exif-js';
@@ -58,41 +58,41 @@ const gps = exif?.gps;
 
 if (Array.isArray(gps?.GPSLatitude) && typeof gps.GPSLatitudeRef === 'string') {
   const latitude = gpsToDecimal(gps.GPSLatitude, gps.GPSLatitudeRef);
-  console.log(latitude); // 例: 35.6 (南緯なら負の値)
+  console.log(latitude); // e.g. 35.6 (negative for southern latitudes)
 }
 ```
 
-## デモ
+## Demo
 
-ブラウザで画像を選び、読み取った EXIF を確認できるデモページがあります。
+A demo page lets you pick an image in the browser and inspect the EXIF data read from it.
 
 ```bash
 pnpm install
 pnpm run demo
 ```
 
-表示された URL を開き、JPEG 画像を選ぶかドロップしてください。「サンプル画像で試す」ボタンを押すと、EXIF と GPS 情報を埋め込んだサンプル画像(`demo/public/sample.jpg`)で試せます。画像はブラウザの中だけで処理され、どこにも送信されません。
+Open the URL shown, then choose or drop a JPEG image. Click "Try the sample image" to use a sample image with embedded EXIF and GPS data (`demo/public/sample.jpg`). Images are processed entirely in the browser and are never uploaded anywhere.
 
-`pnpm run demo:build` を実行すると、静的ファイルとして `demo/dist/` に出力します。
+Run `pnpm run demo:build` to output the demo as static files to `demo/dist/`.
 
 ## API
 
 ### `getExifFromFile(file: Blob): Promise<ExifData | null>`
 
-`File`(または `Blob`)を読み込んで、EXIF 情報を返します。
+Reads a `File` (or `Blob`) and returns its EXIF data.
 
-- EXIF がない JPEG の場合は `null` を返します
-- JPEG 以外のデータを渡すと、`Error('Not a valid JPEG file')` で失敗します
+- Returns `null` for a JPEG without EXIF data
+- Rejects with `Error('Not a valid JPEG file')` when given non-JPEG data
 
 ### `parseExif(buffer: ArrayBuffer): ExifData | null`
 
-JPEG の `ArrayBuffer` を直接解析します。`getExifFromFile` と同じ結果を同期的に返します。
+Parses a JPEG `ArrayBuffer` directly. Returns the same result as `getExifFromFile`, synchronously.
 
 ### `gpsToDecimal(dms: readonly number[], ref: string): number`
 
-`[度, 分, 秒]` と方角(`'N'` / `'S'` / `'E'` / `'W'`)を、符号付きの 10 進数の度に変換します。`'S'` と `'W'` の場合は負の値になります。
+Converts `[degrees, minutes, seconds]` and a direction (`'N'` / `'S'` / `'E'` / `'W'`) to signed decimal degrees. `'S'` and `'W'` produce negative values.
 
-### 戻り値の型
+### Return type
 
 ```ts
 type ExifValue = string | number | number[];
@@ -102,40 +102,40 @@ type ExifData = Partial<Record<ExifTagName, ExifValue>> & {
 };
 ```
 
-画像に含まれていたタグだけが、タグ名をキーにして入ります。分数(RATIONAL)は計算済みの数値になり(例: `ExposureTime` が `1/200` なら `0.005`)、複数の値を持つタグは配列になります。
+Only the tags present in the image are included, keyed by tag name. Fractions (RATIONAL) are converted to numbers (e.g. an `ExposureTime` of `1/200` becomes `0.005`), and tags with multiple values become arrays.
 
-値の型は、画像に書き込まれている型に従います。壊れたファイルでは想定と違う型が入ることがあるので、使う前に `typeof` や `Array.isArray` で確認してください。
+Value types follow the types written in the image. A corrupted file may contain unexpected types, so check with `typeof` or `Array.isArray` before using a value.
 
-## 対応しているタグ
+## Supported tags
 
-| 区分 | タグ |
+| Group | Tags |
 | --- | --- |
 | IFD0 | `Make`, `Model`, `Orientation`, `XResolution`, `YResolution`, `ResolutionUnit`, `Software`, `DateTime` |
 | Exif | `ExposureTime`, `FNumber`, `ExposureProgram`, `ISOSpeedRatings`, `DateTimeOriginal`, `DateTimeDigitized`, `ShutterSpeedValue`, `ApertureValue`, `ExposureBiasValue`, `MaxApertureValue`, `SubjectDistance`, `MeteringMode`, `LightSource`, `Flash`, `FocalLength`, `PixelXDimension`, `PixelYDimension`, `ExposureMode`, `WhiteBalance`, `DigitalZoomRatio`, `FocalLengthIn35mmFilm`, `SceneCaptureType`, `LensSpecification`, `LensMake`, `LensModel` |
-| GPS(`gps` の中) | `GPSVersionID`, `GPSLatitudeRef`, `GPSLatitude`, `GPSLongitudeRef`, `GPSLongitude`, `GPSAltitudeRef`, `GPSAltitude`, `GPSTimeStamp`, `GPSDateStamp` |
+| GPS (under `gps`) | `GPSVersionID`, `GPSLatitudeRef`, `GPSLatitude`, `GPSLongitudeRef`, `GPSLongitude`, `GPSAltitudeRef`, `GPSAltitude`, `GPSTimeStamp`, `GPSDateStamp` |
 
-この表にないタグは結果に含まれません。
+Tags not listed here are not included in the result.
 
-## 制限事項
+## Limitations
 
-- 対応している画像形式は JPEG のみです。PNG・HEIC・WebP などは扱えません
-- サムネイル画像(IFD1)や MakerNote は読みません
-- `Orientation` などの値は、EXIF に書かれている数値のまま返します(画像の回転などは行いません)
+- Only JPEG is supported. PNG, HEIC, WebP and other formats are not
+- The thumbnail image (IFD1) and MakerNote are not read
+- Values such as `Orientation` are returned as the raw numbers stored in EXIF (images are not rotated)
 
-## 開発
+## Development
 
-Node.js(バージョンは `.node-version` を参照)と pnpm が必要です。
+Requires Node.js (see `.node-version` for the version) and pnpm.
 
 ```bash
 pnpm install
-pnpm test           # テスト
-pnpm run typecheck  # 型チェック
-pnpm run build      # dist/ にビルド
-pnpm run demo       # デモを起動
+pnpm test           # run tests
+pnpm run typecheck  # type check
+pnpm run build      # build to dist/
+pnpm run demo       # start the demo
 ```
 
-テストは `.ts` のまま、Node.js の型除去機能で実行します。
+Tests run directly from `.ts` files using Node.js type stripping.
 
-## ライセンス
+## License
 
 [MIT](LICENSE)

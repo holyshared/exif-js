@@ -17,7 +17,7 @@ interface Group {
 
 const GROUPS: Group[] = [
   {
-    title: '基本情報',
+    title: 'Basic information',
     tags: [
       'Make', 'Model', 'LensMake', 'LensModel', 'Software',
       'DateTimeOriginal', 'DateTimeDigitized', 'DateTime',
@@ -26,7 +26,7 @@ const GROUPS: Group[] = [
     ],
   },
   {
-    title: '撮影設定',
+    title: 'Shooting settings',
     tags: [
       'ExposureTime', 'FNumber', 'ISOSpeedRatings', 'FocalLength', 'FocalLengthIn35mmFilm',
       'ExposureProgram', 'ExposureMode', 'ExposureBiasValue', 'ShutterSpeedValue',
@@ -41,67 +41,67 @@ const GPS_TAGS: GpsTagName[] = [
 ];
 
 const LABELS: Record<TagName, string> = {
-  Make: 'メーカー',
-  Model: '機種',
-  Orientation: '向き',
-  XResolution: '水平解像度',
-  YResolution: '垂直解像度',
-  ResolutionUnit: '解像度の単位',
-  Software: 'ソフトウェア',
-  DateTime: '更新日時',
-  ExposureTime: '露出時間',
-  FNumber: 'F 値',
-  ExposureProgram: '露出プログラム',
-  ISOSpeedRatings: 'ISO 感度',
-  DateTimeOriginal: '撮影日時',
-  DateTimeDigitized: 'デジタル化日時',
-  ShutterSpeedValue: 'シャッタースピード(APEX)',
-  ApertureValue: '絞り値(APEX)',
-  ExposureBiasValue: '露出補正',
-  MaxApertureValue: '開放 F 値(APEX)',
-  SubjectDistance: '被写体距離',
-  MeteringMode: '測光方式',
-  LightSource: '光源',
-  Flash: 'フラッシュ',
-  FocalLength: '焦点距離',
-  PixelXDimension: '画像の幅',
-  PixelYDimension: '画像の高さ',
-  ExposureMode: '露出モード',
-  WhiteBalance: 'ホワイトバランス',
-  DigitalZoomRatio: 'デジタルズーム倍率',
-  FocalLengthIn35mmFilm: '焦点距離(35mm 換算)',
-  SceneCaptureType: '撮影シーン',
-  LensSpecification: 'レンズ仕様',
-  LensMake: 'レンズメーカー',
-  LensModel: 'レンズ',
-  GPSVersionID: 'GPS バージョン',
-  GPSLatitudeRef: '緯度の方角',
-  GPSLatitude: '緯度',
-  GPSLongitudeRef: '経度の方角',
-  GPSLongitude: '経度',
-  GPSAltitudeRef: '高度の基準',
-  GPSAltitude: '高度',
-  GPSTimeStamp: 'GPS 時刻(UTC)',
-  GPSDateStamp: 'GPS 日付',
+  Make: 'Make',
+  Model: 'Model',
+  Orientation: 'Orientation',
+  XResolution: 'Horizontal resolution',
+  YResolution: 'Vertical resolution',
+  ResolutionUnit: 'Resolution unit',
+  Software: 'Software',
+  DateTime: 'Modified',
+  ExposureTime: 'Exposure time',
+  FNumber: 'F-number',
+  ExposureProgram: 'Exposure program',
+  ISOSpeedRatings: 'ISO speed',
+  DateTimeOriginal: 'Date taken',
+  DateTimeDigitized: 'Date digitized',
+  ShutterSpeedValue: 'Shutter speed (APEX)',
+  ApertureValue: 'Aperture (APEX)',
+  ExposureBiasValue: 'Exposure compensation',
+  MaxApertureValue: 'Max aperture (APEX)',
+  SubjectDistance: 'Subject distance',
+  MeteringMode: 'Metering mode',
+  LightSource: 'Light source',
+  Flash: 'Flash',
+  FocalLength: 'Focal length',
+  PixelXDimension: 'Image width',
+  PixelYDimension: 'Image height',
+  ExposureMode: 'Exposure mode',
+  WhiteBalance: 'White balance',
+  DigitalZoomRatio: 'Digital zoom ratio',
+  FocalLengthIn35mmFilm: 'Focal length (35mm equivalent)',
+  SceneCaptureType: 'Scene type',
+  LensSpecification: 'Lens specification',
+  LensMake: 'Lens make',
+  LensModel: 'Lens',
+  GPSVersionID: 'GPS version',
+  GPSLatitudeRef: 'Latitude direction',
+  GPSLatitude: 'Latitude',
+  GPSLongitudeRef: 'Longitude direction',
+  GPSLongitude: 'Longitude',
+  GPSAltitudeRef: 'Altitude reference',
+  GPSAltitude: 'Altitude',
+  GPSTimeStamp: 'GPS time (UTC)',
+  GPSDateStamp: 'GPS date',
 };
 
 const ENUMS: Partial<Record<TagName, Record<number, string>>> = {
   Orientation: {
-    1: '標準', 2: '左右反転', 3: '180° 回転', 4: '上下反転',
-    5: '左右反転 + 270° 回転', 6: '90° 回転', 7: '左右反転 + 90° 回転', 8: '270° 回転',
+    1: 'Normal', 2: 'Mirrored horizontally', 3: 'Rotated 180°', 4: 'Mirrored vertically',
+    5: 'Mirrored horizontally + rotated 270°', 6: 'Rotated 90°', 7: 'Mirrored horizontally + rotated 90°', 8: 'Rotated 270°',
   },
-  ResolutionUnit: { 1: 'なし', 2: 'インチ', 3: 'センチメートル' },
+  ResolutionUnit: { 1: 'None', 2: 'Inches', 3: 'Centimeters' },
   ExposureProgram: {
-    0: '未定義', 1: 'マニュアル', 2: 'ノーマルプログラム', 3: '絞り優先', 4: 'シャッター優先',
-    5: 'クリエイティブ', 6: 'アクション', 7: 'ポートレート', 8: '風景',
+    0: 'Not defined', 1: 'Manual', 2: 'Normal program', 3: 'Aperture priority', 4: 'Shutter priority',
+    5: 'Creative', 6: 'Action', 7: 'Portrait', 8: 'Landscape',
   },
   MeteringMode: {
-    0: '不明', 1: '平均', 2: '中央重点', 3: 'スポット', 4: 'マルチスポット', 5: '分割', 6: '部分', 255: 'その他',
+    0: 'Unknown', 1: 'Average', 2: 'Center-weighted average', 3: 'Spot', 4: 'Multi-spot', 5: 'Pattern', 6: 'Partial', 255: 'Other',
   },
-  LightSource: { 0: '不明', 1: '昼光', 2: '蛍光灯', 3: 'タングステン', 4: 'フラッシュ', 9: '晴天', 10: '曇天', 11: '日陰' },
-  ExposureMode: { 0: '自動', 1: 'マニュアル', 2: 'オートブラケット' },
-  WhiteBalance: { 0: '自動', 1: 'マニュアル' },
-  SceneCaptureType: { 0: '標準', 1: '風景', 2: '人物', 3: '夜景' },
+  LightSource: { 0: 'Unknown', 1: 'Daylight', 2: 'Fluorescent', 3: 'Tungsten', 4: 'Flash', 9: 'Fine weather', 10: 'Cloudy', 11: 'Shade' },
+  ExposureMode: { 0: 'Auto', 1: 'Manual', 2: 'Auto bracket' },
+  WhiteBalance: { 0: 'Auto', 1: 'Manual' },
+  SceneCaptureType: { 0: 'Standard', 1: 'Landscape', 2: 'Portrait', 3: 'Night scene' },
 };
 
 const round = (value: number, digits = 4): string => String(Number(value.toFixed(digits)));
@@ -116,13 +116,13 @@ function formatValue(tag: TagName, value: ExifValue, gps: GpsData | undefined): 
   const enumLabels = ENUMS[tag];
   if (enumLabels && typeof value === 'number') {
     const label = enumLabels[value];
-    return label ? `${label}(${value})` : String(value);
+    return label ? `${label} (${value})` : String(value);
   }
 
   if (typeof value === 'number') {
     switch (tag) {
       case 'ExposureTime':
-        return value > 0 && value < 1 ? `1/${Math.round(1 / value)} 秒` : `${round(value)} 秒`;
+        return value > 0 && value < 1 ? `1/${Math.round(1 / value)} s` : `${round(value)} s`;
       case 'FNumber':
         return `f/${round(value, 1)}`;
       case 'FocalLength':
@@ -136,7 +136,7 @@ function formatValue(tag: TagName, value: ExifValue, gps: GpsData | undefined): 
       case 'PixelYDimension':
         return `${value} px`;
       case 'Flash':
-        return `${value & 1 ? '発光' : '発光なし'}(${value})`;
+        return `${value & 1 ? 'Fired' : 'Did not fire'} (${value})`;
       case 'GPSAltitude':
         // Ref 1 means below sea level.
         return `${gps?.GPSAltitudeRef === 1 ? '-' : ''}${round(value, 1)} m`;
@@ -205,7 +205,7 @@ function pick<T extends string>(source: Partial<Record<T, ExifValue>>, tags: T[]
 }
 
 function renderGps(gps: GpsData): HTMLElement | null {
-  const section = renderTable('位置情報(GPS)', pick(gps, GPS_TAGS), gps);
+  const section = renderTable('Location (GPS)', pick(gps, GPS_TAGS), gps);
   if (!section) return null;
 
   const { GPSLatitude, GPSLatitudeRef, GPSLongitude, GPSLongitudeRef } = gps;
@@ -218,13 +218,13 @@ function renderGps(gps: GpsData): HTMLElement | null {
 
     const table = section.querySelector('table')!;
     const tr = el('tr');
-    const th = el('th', '10 進数の座標');
+    const th = el('th', 'Decimal coordinates');
     th.scope = 'row';
     th.append(el('code', 'gpsToDecimal()'));
     tr.append(th, el('td', `${lat.toFixed(6)}, ${lng.toFixed(6)}`));
     table.append(tr);
 
-    const link = el('a', 'OpenStreetMap で場所を開く');
+    const link = el('a', 'Open location in OpenStreetMap');
     link.className = 'map-link';
     link.href = `https://www.openstreetmap.org/?mlat=${lat.toFixed(6)}&mlon=${lng.toFixed(6)}#map=16/${lat.toFixed(6)}/${lng.toFixed(6)}`;
     link.target = '_blank';
@@ -258,7 +258,7 @@ function setStatus(message: string, isError = false): void {
 }
 
 async function showExif(file: Blob, name: string): Promise<void> {
-  setStatus('読み取り中…');
+  setStatus('Reading…');
 
   let exif: ExifData | null;
   try {
@@ -268,8 +268,8 @@ async function showExif(file: Blob, name: string): Promise<void> {
     const message = error instanceof Error ? error.message : String(error);
     setStatus(
       message === 'Not a valid JPEG file'
-        ? `「${name}」は JPEG 画像ではないため読み取れません。`
-        : `「${name}」を読み取れませんでした(${message})。ファイルが壊れている可能性があります。`,
+        ? `Cannot read "${name}" because it is not a JPEG image.`
+        : `Could not read "${name}" (${message}). The file may be corrupted.`,
       true,
     );
     return;
@@ -278,14 +278,14 @@ async function showExif(file: Blob, name: string): Promise<void> {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = URL.createObjectURL(file);
   previewImage.src = previewUrl;
-  previewCaption.textContent = `${name}(${(file.size / 1024).toFixed(1)} KB)`;
+  previewCaption.textContent = `${name} (${(file.size / 1024).toFixed(1)} KB)`;
 
   groupsContainer.replaceChildren();
   rawJson.textContent = JSON.stringify(exif, null, 2);
   result.hidden = false;
 
   if (!exif) {
-    setStatus(`「${name}」には EXIF 情報がありません。`);
+    setStatus(`"${name}" has no EXIF data.`);
     return;
   }
 
@@ -298,7 +298,7 @@ async function showExif(file: Blob, name: string): Promise<void> {
     if (section) groupsContainer.append(section);
   }
 
-  setStatus(`「${name}」から ${countTags(exif)} 個のタグを読み取りました。`);
+  setStatus(`Read ${countTags(exif)} tags from "${name}".`);
 }
 
 fileInput.addEventListener('change', () => {
@@ -313,7 +313,7 @@ sampleButton.addEventListener('click', async () => {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     await showExif(await response.blob(), 'sample.jpg');
   } catch (error) {
-    setStatus(`サンプル画像を取得できませんでした(${error instanceof Error ? error.message : error})。`, true);
+    setStatus(`Could not load the sample image (${error instanceof Error ? error.message : error}).`, true);
   }
 });
 
