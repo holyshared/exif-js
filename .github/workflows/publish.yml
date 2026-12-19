@@ -1,6 +1,8 @@
 name: Publish
 
-# Publishes to npm via trusted publishing (OIDC). No NPM_TOKEN secret is used.
+# Stages a release on npm via trusted publishing (OIDC). No NPM_TOKEN secret is used.
+# The staged version goes live after a maintainer approves it with 2FA
+# (npmjs.com > Staged Packages, or `npm stage approve <stage-id>`).
 # Configure the trusted publisher on npmjs.com:
 #   Package settings > Trusted publishing > GitHub Actions
 #   Organization or user: holyshared, Repository: exif-js, Workflow filename: publish.yml
@@ -34,7 +36,7 @@ jobs:
           registry-url: https://registry.npmjs.org
           cache: pnpm
 
-      # Trusted publishing needs npm >= 11.5.1.
+      # Staged publishing needs npm >= 11.15.0.
       - run: npm install -g npm@latest
 
       - run: pnpm install --frozen-lockfile
@@ -49,4 +51,4 @@ jobs:
           fi
 
       # prepublishOnly runs typecheck, test and build.
-      - run: npm publish
+      - run: npm stage publish
