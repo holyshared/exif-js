@@ -111,3 +111,88 @@ test('gpsToDecimal converts a D/M/S triple with hemisphere sign', () => {
   assert.equal(gpsToDecimal([35, 36, 0], 'N'), 35.6);
   assert.equal(gpsToDecimal([35, 36, 0], 'S'), -35.6);
 });
+
+type Entry = [tag: number, type: number, count: number, value: number | Uint8Array];
+
+const ASCII = 2;
+const LONG = 4;
+const MAKE: Entry = [0x010f, ASCII, 6, new TextEncoder().encode('Canon\0')];
+
+// Builds a little-endian JPEG whose IFD0 holds the given entries. A numeric value
+// is written as is into the value/offset field, so it can be a bogus offset.
+function buildJpegWithEntries(entries: Entry[], { fillBytes = 0, trailing = 0 } = {}): ArrayBuffer {
+  const dataOffset = 8 + 2 + entries.length * 12 + 4;
+  const dataLength = entries.reduce((sum, [, , , value]) => sum + (typeof value === 'number' ? 0 : value.length), 0);
+  const tiff = new Uint8Array(dataOffset + dataLength);
+  const tv = new DataView(tiff.buffer);
+  tiff.set([0x49, 0x49, 0x2a, 0x00, 0x08, 0x00, 0x00, 0x00]);
+  tv.setUint16(8, entries.length, true);
+
+  let nextData = dataOffset;
+  entries.forEach(([tag, type, count, value], i) => {
+    const entry = 10 + i * 12;
+    tv.setUint16(entry, tag, true);
+    tv.setUint16(entry + 2, type, true);
+    tv.setUint32(entry + 4, count, true);
+    if (typeof value === 'number') {
+      tv.setUint32(entry + 8, value, true);
+    } else {
+      tv.setUint32(entry + 8, nextData, true);
+      tiff.set(value, nextData);
+      nextData += value.length;
+    }
+  });
+
+  const length = 2 + 6 + tiff.length;
+  return new Uint8Array([
+    0xff, 0xd8,
+    ...new Array<number>(fillBytes).fill(0xff),
+    0xff, 0xe1, length >> 8, length & 0xff,
+    0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+    ...tiff,
+    0xff, 0xd9,
+    ...new Array<number>(trailing).fill(0x41),
+  ]).buffer;
+}
+
+test('parseExif skips a tag whose value is past the end of the file', () => {
+  const jpeg = buildJpegWithEntries([[0x0110, ASCII, 20, 900_000], MAKE]);
+  assert.deepEqual(parseExif(jpeg), { Make: 'Canon' });
+});
+
+test('parseExif skips a tag whose value is outside the EXIF segment but inside the file', () => {
+  const jpeg = buildJpegWithEntries([[0x0110, ASCII, 20, 200], MAKE], { trailing: 1000 });
+  assert.deepEqual(parseExif(jpeg), { Make: 'Canon' });
+});
+
+test('parseExif skips a tag with an oversized count', () => {
+  const jpeg = buildJpegWithEntries([[0x0112, LONG, 0xffffffff, 8], MAKE]);
+  assert.deepEqual(parseExif(jpeg), { Make: 'Canon' });
+});
+
+test('parseExif keeps IFD0 tags when the sub-IFD pointers are out of range', () => {
+  const jpeg = buildJpegWithEntries([MAKE, [0x8769, LONG, 1, 900_000], [0x8825, LONG, 1, 900_000]]);
+  assert.deepEqual(parseExif(jpeg), { Make: 'Canon' });
+});
+
+test('parseExif returns the readable tags of a file truncated inside the IFD', () => {
+  const jpeg = buildJpegWithEntries([[0x0112, LONG, 1, 6], MAKE]);
+  // SOI (2) + segment header (4) + Exif header (6) + TIFF header (8) + count (2) + one entry (12), then half an entry.
+  assert.deepEqual(parseExif(jpeg.slice(0, 34 + 6)), { Orientation: 6 });
+});
+
+test('parseExif accepts fill bytes before a marker', () => {
+  for (const fillBytes of [1, 2, 3]) {
+    assert.deepEqual(parseExif(buildJpegWithEntries([MAKE], { fillBytes })), { Make: 'Canon' });
+  }
+});
+
+test('parseExif decodes UTF-8 strings', () => {
+  const value = new TextEncoder().encode('写真編集\0');
+  assert.deepEqual(parseExif(buildJpegWithEntries([[0x0131, ASCII, value.length, value]])), { Software: '写真編集' });
+});
+
+test('parseExif falls back to windows-1252 for strings that are not valid UTF-8', () => {
+  const value = new Uint8Array([0x43, 0x61, 0x66, 0xe9, 0x21, 0x00]); // "Café!" in windows-1252
+  assert.deepEqual(parseExif(buildJpegWithEntries([[0x0131, ASCII, value.length, value]])), { Software: 'Café!' });
+});

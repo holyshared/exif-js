@@ -11,16 +11,9 @@ A TypeScript library that reads EXIF data from JPEG images in a browser [`File`]
 
 ## Installation
 
-The package is not published to npm yet. Clone the repository and build it.
-
 ```bash
-git clone https://github.com/holyshared/exif-js.git
-cd exif-js
-pnpm install
-pnpm run build
+npm install @holyshared/exif-js
 ```
-
-The build output goes to `dist/`.
 
 ## Usage
 
@@ -103,6 +96,8 @@ type ExifData = Partial<Record<ExifTagName, ExifValue>> & {
 ```
 
 Only the tags present in the image are included, keyed by tag name. Fractions (RATIONAL) are converted to numbers (e.g. an `ExposureTime` of `1/200` becomes `0.005`), and tags with multiple values become arrays.
+
+Corrupted tags whose value lies outside the EXIF segment are skipped, and the remaining tags are still returned. Strings are decoded as UTF-8, falling back to windows-1252 when they are not valid UTF-8.
 
 Value types follow the types written in the image. A corrupted file may contain unexpected types, so check with `typeof` or `Array.isArray` before using a value.
 
