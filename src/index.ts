@@ -65,6 +65,11 @@ export function parseExif(buffer: ArrayBuffer): ExifData | null {
   let offset = MARKER_SIZE;
   while (offset + SEGMENT_HEADER_SIZE <= view.byteLength) {
     const marker = view.getUint16(offset);
+    // Any number of 0xFF fill bytes may precede a marker (JPEG spec B.1.1.2).
+    if (marker === 0xffff) {
+      offset += 1;
+      continue;
+    }
     // SOS (start of scan) or EOI: no more metadata segments follow.
     if (marker === 0xffda || marker === 0xffd9) break;
     // Markers outside APPn/metadata range (0xFFD0-0xFFD9 are standalone,
@@ -73,14 +78,17 @@ export function parseExif(buffer: ArrayBuffer): ExifData | null {
 
     const length = view.getUint16(offset + MARKER_SIZE);
 
-    if (marker === APP1_MARKER && offset + SEGMENT_HEADER_SIZE + EXIF_HEADER_SIZE <= view.byteLength) {
+    const segmentEnd = Math.min(offset + MARKER_SIZE + length, view.byteLength);
+
+    if (marker === APP1_MARKER && offset + SEGMENT_HEADER_SIZE + EXIF_HEADER_SIZE <= segmentEnd) {
       const exifHeaderOffset = offset + SEGMENT_HEADER_SIZE;
       const hasExifIdentifier =
         view.getUint32(exifHeaderOffset) === EXIF_IDENTIFIER &&
         view.getUint16(exifHeaderOffset + EXIF_IDENTIFIER_SIZE) === 0x0000;
 
       if (hasExifIdentifier) {
-        return parseTiff(view, exifHeaderOffset + EXIF_HEADER_SIZE);
+        // End the view at the segment so that corrupted offsets cannot reach into the image data.
+        return parseTiff(new DataView(buffer, 0, segmentEnd), exifHeaderOffset + EXIF_HEADER_SIZE);
       }
     }
 
@@ -99,7 +107,7 @@ function parseTiff(view: DataView, tiffOffset: number): ExifData {
   }
 
   const ifd0Offset = view.getUint32(tiffOffset + TIFF_IFD0_POINTER_OFFSET, littleEndian);
-  const tags = readIFD(view, tiffOffset, tiffOffset + ifd0Offset, littleEndian, EXIF_TAG_NAMES);
+  const tags = readIFD(view, tiffOffset, tiffOffset + ifd0Offset, littleEndian, EXIF_TAG_NAMES) ?? {};
 
   const result: RawTags & { gps?: RawTags } = { ...tags };
 
@@ -108,7 +116,8 @@ function parseTiff(view: DataView, tiffOffset: number): ExifData {
   }
 
   if (typeof tags.GPSInfoIFDPointer === 'number') {
-    result.gps = readIFD(view, tiffOffset, tiffOffset + tags.GPSInfoIFDPointer, littleEndian, GPS_TAG_NAMES);
+    const gps = readIFD(view, tiffOffset, tiffOffset + tags.GPSInfoIFDPointer, littleEndian, GPS_TAG_NAMES);
+    if (gps) result.gps = gps;
   }
 
   delete result.ExifIFDPointer;
@@ -118,18 +127,26 @@ function parseTiff(view: DataView, tiffOffset: number): ExifData {
   return result as ExifData;
 }
 
+/**
+ * Reads the known tags of one IFD, skipping entries whose value lies outside
+ * the view. Returns undefined if the IFD itself is out of range.
+ */
 function readIFD(
   view: DataView,
   tiffOffset: number,
   ifdOffset: number,
   littleEndian: boolean,
   tagNames: Readonly<Record<number, string>>,
-): RawTags {
+): RawTags | undefined {
+  if (ifdOffset + IFD_ENTRY_COUNT_SIZE > view.byteLength) return undefined;
+
   const entryCount = view.getUint16(ifdOffset, littleEndian);
   const tags: RawTags = {};
 
   for (let i = 0; i < entryCount; i++) {
     const entryOffset = ifdOffset + IFD_ENTRY_COUNT_SIZE + i * IFD_ENTRY_SIZE;
+    if (entryOffset + IFD_ENTRY_SIZE > view.byteLength) break; // truncated IFD
+
     const tagId = view.getUint16(entryOffset, littleEndian);
     const type = view.getUint16(entryOffset + ENTRY_TYPE_OFFSET, littleEndian);
     const count = view.getUint32(entryOffset + ENTRY_COUNT_OFFSET, littleEndian);
@@ -144,6 +161,8 @@ function readIFD(
       valueByteLength <= ENTRY_INLINE_VALUE_SIZE
         ? entryOffset + ENTRY_VALUE_OFFSET
         : tiffOffset + view.getUint32(entryOffset + ENTRY_VALUE_OFFSET, littleEndian);
+
+    if (valueOffset + valueByteLength > view.byteLength) continue; // corrupted entry, skip it
 
     const value = readValue(view, valueOffset, type, count, littleEndian);
     if (value !== undefined) tags[name] = value;
@@ -204,7 +223,15 @@ function readAscii(view: DataView, offset: number, count: number): string {
   const bytes = new Uint8Array(view.buffer, view.byteOffset + offset, count);
   let end = bytes.indexOf(0);
   if (end === -1) end = bytes.length;
-  return new TextDecoder('ascii').decode(bytes.subarray(0, end));
+  const text = bytes.subarray(0, end);
+
+  // EXIF specifies ASCII, but many tools write UTF-8. Fall back to
+  // windows-1252 (a superset of ASCII) when the bytes are not valid UTF-8.
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(text);
+  } catch {
+    return new TextDecoder('windows-1252').decode(text);
+  }
 }
 
 function readComponents(count: number, getter: (index: number) => number): number | number[] {
