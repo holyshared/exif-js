@@ -53,10 +53,14 @@ export async function readExif(blob: Blob): Promise<ExifData | null> {
 }
 
 /**
- * Parses EXIF metadata out of a JPEG ArrayBuffer.
+ * Parses EXIF metadata out of JPEG bytes, given as an ArrayBuffer or a
+ * Uint8Array (including a Node.js Buffer).
  */
-export function parseExif(buffer: ArrayBuffer): ExifData | null {
-  const view = new DataView(buffer);
+export function parseExif(data: ArrayBuffer | Uint8Array): ExifData | null {
+  // A Uint8Array may cover only part of its buffer, as pooled Node.js Buffers do.
+  const view = ArrayBuffer.isView(data)
+    ? new DataView(data.buffer, data.byteOffset, data.byteLength)
+    : new DataView(data);
 
   if (view.byteLength < MARKER_SIZE || view.getUint16(0) !== JPEG_SOI) {
     throw new Error('Not a valid JPEG file');
@@ -88,7 +92,7 @@ export function parseExif(buffer: ArrayBuffer): ExifData | null {
 
       if (hasExifIdentifier) {
         // End the view at the segment so that corrupted offsets cannot reach into the image data.
-        return parseTiff(new DataView(buffer, 0, segmentEnd), exifHeaderOffset + EXIF_HEADER_SIZE);
+        return parseTiff(new DataView(view.buffer, view.byteOffset, segmentEnd), exifHeaderOffset + EXIF_HEADER_SIZE);
       }
     }
 
@@ -223,7 +227,8 @@ function readAscii(view: DataView, offset: number, count: number): string {
   const bytes = new Uint8Array(view.buffer, view.byteOffset + offset, count);
   let end = bytes.indexOf(0);
   if (end === -1) end = bytes.length;
-  const text = bytes.subarray(0, end);
+  // Copy, because browsers refuse to decode bytes backed by a SharedArrayBuffer.
+  const text = bytes.slice(0, end);
 
   // EXIF specifies ASCII, but many tools write UTF-8. Fall back to
   // windows-1252 (a superset of ASCII) when the bytes are not valid UTF-8.

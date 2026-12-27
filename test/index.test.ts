@@ -196,3 +196,117 @@ test('parseExif falls back to windows-1252 for strings that are not valid UTF-8'
   const value = new Uint8Array([0x43, 0x61, 0x66, 0xe9, 0x21, 0x00]); // "Café!" in windows-1252
   assert.deepEqual(parseExif(buildJpegWithEntries([[0x0131, ASCII, value.length, value]])), { Software: 'Café!' });
 });
+
+test('parseExif accepts a Uint8Array and a Buffer', () => {
+  const jpeg = buildJpegWithEntries([MAKE]);
+  assert.deepEqual(parseExif(new Uint8Array(jpeg)), { Make: 'Canon' });
+  assert.deepEqual(parseExif(Buffer.from(jpeg)), { Make: 'Canon' });
+});
+
+test('parseExif reads only the range a Uint8Array covers', () => {
+  const jpeg = new Uint8Array(buildJpegWithEntries([MAKE]));
+  const padded = new Uint8Array(jpeg.length + 200).fill(0x41);
+  padded.set(jpeg, 101); // odd offset, with other bytes on both sides
+  assert.deepEqual(parseExif(padded.subarray(101, 101 + jpeg.length)), { Make: 'Canon' });
+
+  // The rest of the EXIF segment exists in the buffer, but lies outside the view.
+  const truncated = padded.subarray(101, 101 + jpeg.length - 5);
+  assert.deepEqual(parseExif(truncated), {});
+
+  assert.throws(() => parseExif(padded.subarray(0, 50)), /Not a valid JPEG file/);
+  assert.throws(() => parseExif(padded.subarray(101, 102)), /Not a valid JPEG file/);
+});
+
+const SHORT = 3;
+const RATIONAL = 5;
+const SRATIONAL = 10;
+
+const ascii = (tag: number, text: string): Entry => {
+  const value = new TextEncoder().encode(`${text}\0`);
+  if (value.length > 4) return [tag, ASCII, value.length, value];
+  // Values of up to 4 bytes are stored inline.
+  const inline = new Uint8Array(4);
+  inline.set(value);
+  return [tag, ASCII, value.length, new DataView(inline.buffer).getUint32(0, true)];
+};
+
+const rational = (tag: number, numerator: number, denominator: number, type = RATIONAL): Entry => {
+  const value = new Uint8Array(8);
+  const view = new DataView(value.buffer);
+  view.setInt32(0, numerator, true);
+  view.setInt32(4, denominator, true);
+  return [tag, type, 1, value];
+};
+
+test('parseExif reads the author, time offset and sub-second tags', () => {
+  const jpeg = buildJpegWithEntries([
+    ascii(0x010e, 'Sunset'),
+    ascii(0x013b, 'Jane Doe'),
+    ascii(0x8298, '(c) Jane Doe'),
+    ascii(0x9010, '+09:00'),
+    ascii(0x9011, '-03:30'),
+    ascii(0x9012, '+00:00'),
+    rational(0x9203, -5, 2, SRATIONAL),
+    ascii(0x9290, '12'),
+    ascii(0x9291, '05'),
+    ascii(0x9292, '123456'),
+    [0xa001, SHORT, 1, 1],
+  ]);
+  assert.deepEqual(parseExif(jpeg), {
+    ImageDescription: 'Sunset',
+    Artist: 'Jane Doe',
+    Copyright: '(c) Jane Doe',
+    OffsetTime: '+09:00',
+    OffsetTimeOriginal: '-03:30',
+    OffsetTimeDigitized: '+00:00',
+    BrightnessValue: -2.5,
+    SubSecTime: '12',
+    SubSecTimeOriginal: '05',
+    SubSecTimeDigitized: '123456',
+    ColorSpace: 1,
+  });
+});
+
+test('parseExif returns the photographer part of a two-part copyright', () => {
+  assert.deepEqual(parseExif(buildJpegWithEntries([ascii(0x8298, 'Photographer\0Editor')])), { Copyright: 'Photographer' });
+});
+
+test('parseExif reads the GPS direction, speed and accuracy tags', () => {
+  // The GPS IFD follows IFD0: header (8) + count (2) + one entry (12) + next IFD offset (4).
+  const gpsOffset = 26;
+  const gpsEntries: Entry[] = [
+    ascii(0x000c, 'K'),
+    rational(0x000d, 105, 10),
+    ascii(0x0010, 'T'),
+    rational(0x0011, 27050, 100),
+    rational(0x001f, 9, 2),
+  ];
+  const gpsIfd = new Uint8Array(2 + gpsEntries.length * 12 + 4 + 3 * 8);
+  const view = new DataView(gpsIfd.buffer);
+  view.setUint16(0, gpsEntries.length, true);
+  let nextData = 2 + gpsEntries.length * 12 + 4;
+  gpsEntries.forEach(([tag, type, count, value], i) => {
+    const entry = 2 + i * 12;
+    view.setUint16(entry, tag, true);
+    view.setUint16(entry + 2, type, true);
+    view.setUint32(entry + 4, count, true);
+    if (typeof value === 'number') {
+      view.setUint32(entry + 8, value, true);
+    } else {
+      view.setUint32(entry + 8, gpsOffset + nextData, true);
+      gpsIfd.set(value, nextData);
+      nextData += value.length;
+    }
+  });
+
+  // The builder places a byte-array value right after IFD0 and points the entry at it.
+  assert.deepEqual(parseExif(buildJpegWithEntries([[0x8825, LONG, 1, gpsIfd]])), {
+    gps: {
+      GPSSpeedRef: 'K',
+      GPSSpeed: 10.5,
+      GPSImgDirectionRef: 'T',
+      GPSImgDirection: 270.5,
+      GPSHPositioningError: 4.5,
+    },
+  });
+});

@@ -1,5 +1,6 @@
 // IFD0 / Exif sub-IFD tag id -> name
 export const EXIF_TAG_NAMES = {
+  0x010e: 'ImageDescription',
   0x010f: 'Make',
   0x0110: 'Model',
   0x0112: 'Orientation',
@@ -8,6 +9,8 @@ export const EXIF_TAG_NAMES = {
   0x0128: 'ResolutionUnit',
   0x0131: 'Software',
   0x0132: 'DateTime',
+  0x013b: 'Artist',
+  0x8298: 'Copyright',
   0x8769: 'ExifIFDPointer',
   0x8825: 'GPSInfoIFDPointer',
   0x829a: 'ExposureTime',
@@ -16,8 +19,12 @@ export const EXIF_TAG_NAMES = {
   0x8827: 'ISOSpeedRatings',
   0x9003: 'DateTimeOriginal',
   0x9004: 'DateTimeDigitized',
+  0x9010: 'OffsetTime',
+  0x9011: 'OffsetTimeOriginal',
+  0x9012: 'OffsetTimeDigitized',
   0x9201: 'ShutterSpeedValue',
   0x9202: 'ApertureValue',
+  0x9203: 'BrightnessValue',
   0x9204: 'ExposureBiasValue',
   0x9205: 'MaxApertureValue',
   0x9206: 'SubjectDistance',
@@ -25,6 +32,10 @@ export const EXIF_TAG_NAMES = {
   0x9208: 'LightSource',
   0x9209: 'Flash',
   0x920a: 'FocalLength',
+  0x9290: 'SubSecTime',
+  0x9291: 'SubSecTimeOriginal',
+  0x9292: 'SubSecTimeDigitized',
+  0xa001: 'ColorSpace',
   0xa002: 'PixelXDimension',
   0xa003: 'PixelYDimension',
   0xa402: 'ExposureMode',
@@ -47,7 +58,12 @@ export const GPS_TAG_NAMES = {
   0x0005: 'GPSAltitudeRef',
   0x0006: 'GPSAltitude',
   0x0007: 'GPSTimeStamp',
+  0x000c: 'GPSSpeedRef',
+  0x000d: 'GPSSpeed',
+  0x0010: 'GPSImgDirectionRef',
+  0x0011: 'GPSImgDirection',
   0x001d: 'GPSDateStamp',
+  0x001f: 'GPSHPositioningError',
 } as const satisfies Record<number, string>;
 
 // IFD entry type id -> byte size of one component

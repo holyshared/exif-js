@@ -39,6 +39,17 @@ input.addEventListener('change', async () => {
 });
 ```
 
+### Read EXIF from a file in Node.js
+
+Pass a `Buffer` directly to `parseExif`. There is no need to take its `.buffer`.
+
+```ts
+import { readFile } from 'node:fs/promises';
+import { parseExif } from '@holyshared/exif-js';
+
+const exif = parseExif(await readFile('photo.jpg'));
+```
+
 ### Convert GPS coordinates to decimal degrees
 
 GPS latitude and longitude are stored as `[degrees, minutes, seconds]` arrays. Use `gpsToDecimal` to convert them to decimal degrees, which are easier to use with maps.
@@ -77,9 +88,9 @@ Reads a `Blob` (such as a `File`) and returns its EXIF data.
 - Returns `null` for a JPEG without EXIF data
 - Rejects with `Error('Not a valid JPEG file')` when given non-JPEG data
 
-### `parseExif(buffer: ArrayBuffer): ExifData | null`
+### `parseExif(data: ArrayBuffer | Uint8Array): ExifData | null`
 
-Parses a JPEG `ArrayBuffer` directly. Returns the same result as `readExif`, synchronously.
+Parses JPEG bytes directly, from an `ArrayBuffer` or a `Uint8Array` (including a Node.js `Buffer`). Returns the same result as `readExif`, synchronously.
 
 ### `gpsToDecimal(dms: readonly number[], ref: string): number`
 
@@ -99,15 +110,17 @@ Only the tags present in the image are included, keyed by tag name. Fractions (R
 
 Corrupted tags whose value lies outside the EXIF segment are skipped, and the remaining tags are still returned. Strings are decoded as UTF-8, falling back to windows-1252 when they are not valid UTF-8.
 
+`OffsetTime*` holds the UTC offset of the matching `DateTime*` tag (e.g. `"+09:00"`). `SubSecTime*` holds its fractional seconds as a string of digits, so `"05"` means 0.05 seconds. If `Copyright` holds separate photographer and editor notices, only the photographer's is returned.
+
 Value types follow the types written in the image. A corrupted file may contain unexpected types, so check with `typeof` or `Array.isArray` before using a value.
 
 ## Supported tags
 
 | Group | Tags |
 | --- | --- |
-| IFD0 | `Make`, `Model`, `Orientation`, `XResolution`, `YResolution`, `ResolutionUnit`, `Software`, `DateTime` |
-| Exif | `ExposureTime`, `FNumber`, `ExposureProgram`, `ISOSpeedRatings`, `DateTimeOriginal`, `DateTimeDigitized`, `ShutterSpeedValue`, `ApertureValue`, `ExposureBiasValue`, `MaxApertureValue`, `SubjectDistance`, `MeteringMode`, `LightSource`, `Flash`, `FocalLength`, `PixelXDimension`, `PixelYDimension`, `ExposureMode`, `WhiteBalance`, `DigitalZoomRatio`, `FocalLengthIn35mmFilm`, `SceneCaptureType`, `LensSpecification`, `LensMake`, `LensModel` |
-| GPS (under `gps`) | `GPSVersionID`, `GPSLatitudeRef`, `GPSLatitude`, `GPSLongitudeRef`, `GPSLongitude`, `GPSAltitudeRef`, `GPSAltitude`, `GPSTimeStamp`, `GPSDateStamp` |
+| IFD0 | `ImageDescription`, `Make`, `Model`, `Orientation`, `XResolution`, `YResolution`, `ResolutionUnit`, `Software`, `DateTime`, `Artist`, `Copyright` |
+| Exif | `ExposureTime`, `FNumber`, `ExposureProgram`, `ISOSpeedRatings`, `DateTimeOriginal`, `DateTimeDigitized`, `OffsetTime`, `OffsetTimeOriginal`, `OffsetTimeDigitized`, `SubSecTime`, `SubSecTimeOriginal`, `SubSecTimeDigitized`, `ShutterSpeedValue`, `ApertureValue`, `BrightnessValue`, `ExposureBiasValue`, `MaxApertureValue`, `SubjectDistance`, `MeteringMode`, `LightSource`, `Flash`, `FocalLength`, `ColorSpace`, `PixelXDimension`, `PixelYDimension`, `ExposureMode`, `WhiteBalance`, `DigitalZoomRatio`, `FocalLengthIn35mmFilm`, `SceneCaptureType`, `LensSpecification`, `LensMake`, `LensModel` |
+| GPS (under `gps`) | `GPSVersionID`, `GPSLatitudeRef`, `GPSLatitude`, `GPSLongitudeRef`, `GPSLongitude`, `GPSAltitudeRef`, `GPSAltitude`, `GPSTimeStamp`, `GPSSpeedRef`, `GPSSpeed`, `GPSImgDirectionRef`, `GPSImgDirection`, `GPSDateStamp`, `GPSHPositioningError` |
 
 Tags not listed here are not included in the result.
 

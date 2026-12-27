@@ -20,9 +20,12 @@ const GROUPS: Group[] = [
     title: 'Basic information',
     tags: [
       'Make', 'Model', 'LensMake', 'LensModel', 'Software',
-      'DateTimeOriginal', 'DateTimeDigitized', 'DateTime',
+      'ImageDescription', 'Artist', 'Copyright',
+      'DateTimeOriginal', 'SubSecTimeOriginal', 'OffsetTimeOriginal',
+      'DateTimeDigitized', 'SubSecTimeDigitized', 'OffsetTimeDigitized',
+      'DateTime', 'SubSecTime', 'OffsetTime',
       'PixelXDimension', 'PixelYDimension', 'Orientation',
-      'XResolution', 'YResolution', 'ResolutionUnit',
+      'XResolution', 'YResolution', 'ResolutionUnit', 'ColorSpace',
     ],
   },
   {
@@ -30,14 +33,15 @@ const GROUPS: Group[] = [
     tags: [
       'ExposureTime', 'FNumber', 'ISOSpeedRatings', 'FocalLength', 'FocalLengthIn35mmFilm',
       'ExposureProgram', 'ExposureMode', 'ExposureBiasValue', 'ShutterSpeedValue',
-      'ApertureValue', 'MaxApertureValue', 'MeteringMode', 'LightSource', 'Flash',
+      'ApertureValue', 'MaxApertureValue', 'BrightnessValue', 'MeteringMode', 'LightSource', 'Flash',
       'WhiteBalance', 'SceneCaptureType', 'DigitalZoomRatio', 'SubjectDistance', 'LensSpecification',
     ],
   },
 ];
 
 const GPS_TAGS: GpsTagName[] = [
-  'GPSLatitude', 'GPSLongitude', 'GPSAltitude', 'GPSDateStamp', 'GPSTimeStamp', 'GPSVersionID',
+  'GPSLatitude', 'GPSLongitude', 'GPSAltitude', 'GPSHPositioningError', 'GPSImgDirection', 'GPSSpeed',
+  'GPSDateStamp', 'GPSTimeStamp', 'GPSVersionID',
 ];
 
 const LABELS: Record<TagName, string> = {
@@ -74,6 +78,17 @@ const LABELS: Record<TagName, string> = {
   LensSpecification: 'Lens specification',
   LensMake: 'Lens make',
   LensModel: 'Lens',
+  ImageDescription: 'Description',
+  Artist: 'Artist',
+  Copyright: 'Copyright',
+  OffsetTime: 'Modified (UTC offset)',
+  OffsetTimeOriginal: 'Date taken (UTC offset)',
+  OffsetTimeDigitized: 'Date digitized (UTC offset)',
+  SubSecTime: 'Modified (fractional seconds)',
+  SubSecTimeOriginal: 'Date taken (fractional seconds)',
+  SubSecTimeDigitized: 'Date digitized (fractional seconds)',
+  BrightnessValue: 'Brightness (APEX)',
+  ColorSpace: 'Color space',
   GPSVersionID: 'GPS version',
   GPSLatitudeRef: 'Latitude direction',
   GPSLatitude: 'Latitude',
@@ -83,6 +98,11 @@ const LABELS: Record<TagName, string> = {
   GPSAltitude: 'Altitude',
   GPSTimeStamp: 'GPS time (UTC)',
   GPSDateStamp: 'GPS date',
+  GPSHPositioningError: 'Horizontal positioning error',
+  GPSImgDirectionRef: 'Image direction reference',
+  GPSImgDirection: 'Image direction',
+  GPSSpeedRef: 'Speed unit',
+  GPSSpeed: 'Speed',
 };
 
 const ENUMS: Partial<Record<TagName, Record<number, string>>> = {
@@ -101,6 +121,7 @@ const ENUMS: Partial<Record<TagName, Record<number, string>>> = {
   LightSource: { 0: 'Unknown', 1: 'Daylight', 2: 'Fluorescent', 3: 'Tungsten', 4: 'Flash', 9: 'Fine weather', 10: 'Cloudy', 11: 'Shade' },
   ExposureMode: { 0: 'Auto', 1: 'Manual', 2: 'Auto bracket' },
   WhiteBalance: { 0: 'Auto', 1: 'Manual' },
+  ColorSpace: { 1: 'sRGB', 65535: 'Uncalibrated' },
   SceneCaptureType: { 0: 'Standard', 1: 'Landscape', 2: 'Portrait', 3: 'Night scene' },
 };
 
@@ -140,6 +161,16 @@ function formatValue(tag: TagName, value: ExifValue, gps: GpsData | undefined): 
       case 'GPSAltitude':
         // Ref 1 means below sea level.
         return `${gps?.GPSAltitudeRef === 1 ? '-' : ''}${round(value, 1)} m`;
+      case 'GPSHPositioningError':
+        return `${round(value, 1)} m`;
+      case 'GPSImgDirection': {
+        const north = { T: ' (true north)', M: ' (magnetic north)' }[String(gps?.GPSImgDirectionRef)] ?? '';
+        return `${round(value, 1)}°${north}`;
+      }
+      case 'GPSSpeed': {
+        const unit = { K: ' km/h', M: ' mph', N: ' knots' }[String(gps?.GPSSpeedRef)] ?? '';
+        return `${round(value, 1)}${unit}`;
+      }
       default:
         return round(value);
     }
