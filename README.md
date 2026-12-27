@@ -2,18 +2,19 @@
 
 [![CI](https://github.com/holyshared/exif-js/actions/workflows/ci.yml/badge.svg)](https://github.com/holyshared/exif-js/actions/workflows/ci.yml)
 
-A TypeScript library that reads EXIF data from JPEG images in a browser [`File`](https://developer.mozilla.org/en-US/docs/Web/API/File). It has no external dependencies.
+A TypeScript library that reads EXIF data from JPEG images, in browsers and Node.js. It has no external dependencies.
 
-- Pass a `File` or `Blob` and get the parsed EXIF data back
-- Supports the main IFD0 (make, model, etc.), Exif (exposure, lens, etc.), and GPS tags
+- Pass a [`File`](https://developer.mozilla.org/en-US/docs/Web/API/File), `Blob`, `ArrayBuffer`, `Uint8Array` or Node.js `Buffer` and get the parsed EXIF data back
+- Supports the main IFD0 (make, model, copyright, etc.), Exif (exposure, lens, time zone, etc.), and GPS tags
 - Ships with type definitions, so tag names in the result are autocompleted in your editor
-- Works in both browsers and Node.js (any environment with `File` / `Blob`)
 
 ## Installation
 
 ```bash
 npm install @holyshared/exif-js
 ```
+
+The package is published as ES modules only.
 
 ## Usage
 
@@ -48,6 +49,21 @@ import { readFile } from 'node:fs/promises';
 import { parseExif } from '@holyshared/exif-js';
 
 const exif = parseExif(await readFile('photo.jpg'));
+```
+
+### Get the exact time a photo was taken
+
+`DateTimeOriginal` has no time zone. When the image also has `OffsetTimeOriginal`, combine the two to get a `Date`.
+
+```ts
+const { DateTimeOriginal: taken, OffsetTimeOriginal: offset } = exif;
+
+if (typeof taken === 'string' && typeof offset === 'string') {
+  // "2026:05:01 10:23:45" and "+09:00" -> "2026-05-01T10:23:45+09:00"
+  const [date = '', time = ''] = taken.split(' ');
+  const takenAt = new Date(`${date.replaceAll(':', '-')}T${time}${offset}`);
+  console.log(takenAt.toISOString()); // e.g. "2026-05-01T01:23:45.000Z"
+}
 ```
 
 ### Convert GPS coordinates to decimal degrees
@@ -87,10 +103,11 @@ Reads a `Blob` (such as a `File`) and returns its EXIF data.
 
 - Returns `null` for a JPEG without EXIF data
 - Rejects with `Error('Not a valid JPEG file')` when given non-JPEG data
+- Rejects with an error when the EXIF header itself is corrupted, such as `Error('Invalid TIFF byte order marker')`
 
 ### `parseExif(data: ArrayBuffer | Uint8Array): ExifData | null`
 
-Parses JPEG bytes directly, from an `ArrayBuffer` or a `Uint8Array` (including a Node.js `Buffer`). Returns the same result as `readExif`, synchronously.
+Parses JPEG bytes directly, from an `ArrayBuffer` or a `Uint8Array` (including a Node.js `Buffer`). Returns the same result as `readExif`, synchronously, and throws in the cases where `readExif` rejects.
 
 ### `gpsToDecimal(dms: readonly number[], ref: string): number`
 
@@ -106,7 +123,7 @@ type ExifData = Partial<Record<ExifTagName, ExifValue>> & {
 };
 ```
 
-Only the tags present in the image are included, keyed by tag name. Fractions (RATIONAL) are converted to numbers (e.g. an `ExposureTime` of `1/200` becomes `0.005`), and tags with multiple values become arrays.
+Only the tags present in the image are included, keyed by tag name. Fractions (RATIONAL) are converted to numbers (e.g. an `ExposureTime` of `1/200` becomes `0.005`), and tags with multiple values become arrays. A fraction with a denominator of 0 becomes `0`.
 
 Corrupted tags whose value lies outside the EXIF segment are skipped, and the remaining tags are still returned. Strings are decoded as UTF-8, falling back to windows-1252 when they are not valid UTF-8.
 
@@ -127,6 +144,7 @@ Tags not listed here are not included in the result.
 ## Limitations
 
 - Only JPEG is supported. PNG, HEIC, WebP and other formats are not
+- `readExif` loads the whole file into memory
 - The thumbnail image (IFD1) and MakerNote are not read
 - Values such as `Orientation` are returned as the raw numbers stored in EXIF (images are not rotated)
 
