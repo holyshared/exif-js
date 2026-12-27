@@ -1,7 +1,7 @@
 {
   "name": "@holyshared/exif-js",
   "version": "0.3.0",
-  "description": "Parse EXIF metadata from an image File (browser File/Blob) with zero dependencies.",
+  "description": "Read EXIF metadata from JPEG images in browsers and Node.js, with zero dependencies.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/holyshared/exif-js.git"
